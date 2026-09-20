@@ -63,6 +63,82 @@ enum SleepAssertions {
     }
 }
 
+/// Per-process facts that don't change while a process lives, read on demand
+/// for the inspector rather than sampled for every row on every tick.
+enum ProcessDetails {
+    /// Wall-clock start time. From kinfo_proc rather than proc_bsdinfo's
+    /// pbi_start_tvsec because the sysctl works across users, where
+    /// PROC_PIDTBSDINFO returns EPERM for every process we don't own
+    /// (launchd, WindowServer, all the root daemons).
+    static func startTime(pid: pid_t) -> Date? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.size
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let tv = info.kp_proc.p_un.__p_starttime
+        guard tv.tv_sec > 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(tv.tv_sec)
+                    + Double(tv.tv_usec) / 1_000_000)
+    }
+
+    /// Environment variables, out of the copy of the process's startup stack
+    /// that KERN_PROCARGS2 returns. Fixed for the process's lifetime, so the
+    /// caller can read it once.
+    static func environment(pid: pid_t) -> ProcessEnvironment {
+        var argmaxMIB: [Int32] = [CTL_KERN, KERN_ARGMAX]
+        var argmax: Int32 = 0
+        var argmaxSize = MemoryLayout<Int32>.size
+        guard sysctl(&argmaxMIB, 2, &argmax, &argmaxSize, nil, 0) == 0,
+              argmax > 0 else { return .notPermitted }
+
+        let header = MemoryLayout<Int32>.size
+        var buf = [CChar](repeating: 0, count: Int(argmax))
+        var used = Int(argmax)
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        guard sysctl(&mib, 3, &buf, &used, nil, 0) == 0, used > header else {
+            return .notPermitted
+        }
+
+        // Layout: argc, the exec path, NUL padding, argc arguments, then the
+        // environment — all NUL-terminated strings back to back.
+        let nargs = Int(buf.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) })
+        var i = header
+        func take() -> String {
+            let start = i
+            while i < used, buf[i] != 0 { i += 1 }
+            let s = String(decoding: buf[start..<i].map { UInt8(bitPattern: $0) },
+                           as: UTF8.self)
+            i += 1                                  // step over the terminator
+            return s
+        }
+        _ = take()                                  // exec path
+        while i < used, buf[i] == 0 { i += 1 }      // its alignment padding
+        for _ in 0..<max(0, nargs) where i < used { _ = take() }
+
+        // An empty string ends the environment. Past it lies the apple[]
+        // vector (executable_cdhash=…, th_port=…, security_config=…), which
+        // is shaped like environment but isn't any of the process's business.
+        var vars: [(name: String, value: String)] = []
+        while i < used, buf[i] != 0 {
+            let s = take()
+            guard let eq = s.firstIndex(of: "=") else { continue }
+            vars.append((String(s[..<eq]), String(s[s.index(after: eq)...])))
+        }
+        return vars.isEmpty ? .withheld : .variables(vars)
+    }
+}
+
+/// How much of a process's environment the kernel was willing to give us.
+enum ProcessEnvironment {
+    /// Refused outright — the process belongs to another user.
+    case notPermitted
+    /// Readable, but the environment block was stripped. macOS withholds it
+    /// for platform and other restricted binaries, so most Apple-signed
+    /// processes land here even though they run as us.
+    case withheld
+    case variables([(name: String, value: String)])
+}
+
 final class ProcessSampler {
     private struct Prev {
         let cpuNanos: UInt64

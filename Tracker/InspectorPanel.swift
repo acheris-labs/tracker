@@ -2,8 +2,9 @@ import AppKit
 import Darwin
 
 /// Activity-Monitor-style per-process inspector: identity block up top
-/// (path, parent, user, % CPU), then a bordered box with Memory ·
-/// Statistics · Open Files & Ports tabs, and a Quit button. All data comes
+/// (path, parent, user, start time, % CPU), then a bordered box with
+/// Memory · Statistics · Open Files & Ports · Connections · Environment
+/// tabs, and a Quit button. All data comes
 /// from public APIs; live-updated each refresh tick by ProcessListView.
 /// Two-column label/value form: labels right-aligned against a spine,
 /// values left-aligned after it — the layout AM's inspector uses.
@@ -56,31 +57,37 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
     private let memoryGrid: InspectorForm
     private let statsGrid: InspectorForm
     private let segment = NSSegmentedControl(
-        labels: ["Memory", "Statistics", "Open Files & Ports", "Connections"],
+        labels: ["Memory", "Statistics", "Open Files & Ports", "Connections",
+                 "Environment"],
         trackingMode: .selectOne, target: nil, action: nil)
     private let tabs = NSTabView()
     private let filesText = NSTextView()
+    private let envText = NSTextView()
     private let connections = ConnectionListView(showProcess: false,
                                                  defaultsKey: "inspector")
     private let workQueue = DispatchQueue(label: "net.acheris.tracker.inspector",
                                           qos: .userInitiated)
     private var filesRefreshInFlight = false
+    /// The environment is a copy of the startup stack — it can't change while
+    /// the process runs, so it's read once rather than on every tick.
+    private var envLoaded = false
     private var connectionsRefreshInFlight = false
     private var exited = false
 
     /// Tab order; the segmented control's index is the raw value.
     private enum Pane: Int {
-        case memory, statistics, files, connections
+        case memory, statistics, files, connections, environment
     }
 
     // Row orders; setValue indexes must match.
     private enum TopRow: Int, CaseIterable {
-        case parent, user, kind, cpu, sleep
+        case parent, user, kind, started, cpu, sleep
         var label: String {
             switch self {
             case .parent: return "Parent Process:"
             case .user: return "User:"
             case .kind: return "Kind:"
+            case .started: return "Started:"
             case .cpu: return "% CPU:"
             case .sleep: return "Preventing Sleep:"
             }
@@ -223,8 +230,20 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
         filesText.textContainerInset = NSSize(width: 0, height: 4)
         filesScroll.documentView = filesText
 
+        let envScroll = NSScrollView()
+        envScroll.hasVerticalScroller = true
+        envScroll.drawsBackground = false
+        envText.isEditable = false
+        envText.isRichText = false
+        envText.drawsBackground = false
+        envText.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        envText.autoresizingMask = [.width]
+        envText.textContainerInset = NSSize(width: 0, height: 4)
+        envScroll.documentView = envText
+
         for (id, view) in [("memory", memoryWrap), ("stats", statsWrap),
-                           ("files", filesScroll), ("connections", connections)] {
+                           ("files", filesScroll), ("connections", connections),
+                           ("environment", envScroll)] {
             let item = NSTabViewItem(identifier: id)
             item.view = view
             tabs.addTabViewItem(item)
@@ -277,6 +296,10 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
             quit.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
             quit.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
         ])
+        // Fixed for the process's lifetime, so it never needs a live update.
+        topGrid.setValue(Self.startedText(pid: snapshot.pid),
+                         at: TopRow.started.rawValue)
+
         win.contentView = root
     }
 
@@ -290,6 +313,7 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
         switch Pane(rawValue: segment.selectedSegment) {
         case .files:       refreshOpenFiles()
         case .connections: refreshConnections()
+        case .environment: refreshEnvironment()
         default:           break
         }
     }
@@ -351,6 +375,44 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    // MARK: environment
+
+    private func refreshEnvironment() {
+        guard !envLoaded else { return }
+        envLoaded = true
+        let pid = self.pid
+        workQueue.async { [weak self] in
+            let listing = Self.environmentListing(pid: pid)
+            DispatchQueue.main.async { self?.envText.string = listing }
+        }
+    }
+
+    private static func environmentListing(pid: pid_t) -> String {
+        switch ProcessDetails.environment(pid: pid) {
+        case .notPermitted:
+            return """
+                No environment available.
+
+                The kernel only reveals the environment of processes running \
+                as you.
+                """
+        case .withheld:
+            return """
+                No environment available.
+
+                This process runs as you, but macOS withholds the environment \
+                block of platform and other restricted binaries — which covers \
+                most Apple-signed processes.
+                """
+        case .variables(let vars):
+            var out = ["\(vars.count) variable\(vars.count == 1 ? "" : "s")", ""]
+            for v in vars.sorted(by: { $0.name < $1.name }) {
+                out.append("\(v.name)=\(v.value)")
+            }
+            return out.joined(separator: "\n")
+        }
+    }
+
     // MARK: connections
 
     private func refreshConnections() {
@@ -372,6 +434,20 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
                 self.connections.setConnections(rows)
             }
         }
+    }
+
+    // MARK: start time
+
+    private static let startedFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .medium
+        return f
+    }()
+
+    private static func startedText(pid: pid_t) -> String {
+        guard let started = ProcessDetails.startTime(pid: pid) else { return "—" }
+        return startedFormatter.string(from: started)
     }
 
     // MARK: open files (libproc)

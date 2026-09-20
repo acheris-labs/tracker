@@ -9,6 +9,29 @@ GitHub release body and as the link target for Sparkle's release notes, so
 write each entry as if it were the changelog the user reads in the
 auto-update prompt.
 
+## [0.4.3] - 2026-09-20
+
+### Added
+- **The process inspector now reports when a process started**, in the
+  identity block beside Parent Process and Kind. The time comes from
+  `kinfo_proc`, which the kernel answers for every process on the machine —
+  including the root and `_windowserver` daemons whose CPU and memory we
+  can't sample at all, so the row is filled in even where the rest of the
+  panel is dashes. Matches `ps lstart` to the second.
+
+- **An Environment tab listing a process's environment variables**, sorted by
+  name, one `NAME=value` to a line. macOS hands the environment over only for
+  processes running as you, and withholds it for platform and other
+  restricted binaries, so about one process in fourteen will show anything —
+  in practice the third-party apps, shells and tools you launched yourself.
+  Where there's nothing to show the tab says which of those two reasons
+  applies rather than implying the process has no environment.
+
+  The listing stops where the process's own environment stops. The `apple[]`
+  strings the kernel appends after it — `executable_cdhash=`, `th_port=`,
+  `security_config=` and the rest — are shaped like environment variables but
+  aren't any of the process's business, and are left out.
+
 ## [0.4.2] - 2026-09-09
 
 ### Changed
@@ -326,7 +349,9 @@ auto-update prompt.
 - Keyboard shortcuts (⌘0 chart, ⌘, preferences, ⌘W close, ⌘H hide, ⌘Q quit).
 - CI build workflow and a tag-driven release workflow.
 
-[Unreleased]: https://github.com/acheris-labs/tracker/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/acheris-labs/tracker/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/acheris-labs/tracker/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/acheris-labs/tracker/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/acheris-labs/tracker/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/acheris-labs/tracker/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/acheris-labs/tracker/compare/v0.3.0...v0.3.1
