@@ -6,6 +6,15 @@
     <description>Updates for Tracker</description>
     <language>en</language>
     <item>
+      <title>Tracker 0.4.3</title>
+      <pubDate>Sun, 20 Sep 2026 19:41:17 +0000</pubDate>
+      <sparkle:version>1789933165</sparkle:version>
+      <sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
+      <sparkle:releaseNotesLink>https://github.com/acheris-labs/tracker/releases/tag/v0.4.3</sparkle:releaseNotesLink>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/acheris-labs/tracker/releases/download/v0.4.3/Tracker-0.4.3.dmg" sparkle:edSignature="PlaaErN0e9S+/pTYGw4iGCXQ1NZZGIR3eKTZhZ7l++SvlinjDj+6a7iU6fSs+cFRqB8f/PUdfaOF0hwR2aSICQ==" length="2326306" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Tracker 0.4.2</title>
       <pubDate>Wed, 09 Sep 2026 20:10:19 +0000</pubDate>
       <sparkle:version>1788984498</sparkle:version>
