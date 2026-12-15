@@ -9,7 +9,7 @@ GitHub release body and as the link target for Sparkle's release notes, so
 write each entry as if it were the changelog the user reads in the
 auto-update prompt.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-15
 
 ### Added
 - **A Thermal tab**, between Network and Connections (⌘6): temperatures and
@@ -18,7 +18,9 @@ auto-update prompt.
   its SMC sensors, plus one line per fan against its maximum. Fans read
   **Off** at light load; Apple Silicon stops them outright. A Mac without
   fans or a battery simply leaves those out. Preferences › Temperature
-  switches between °C and °F.
+  switches between °C and °F. Hovering works as it does on Visualizations:
+  the chart pauses, the nearest line lights up, and a tooltip gives its
+  reading and time.
 
 - **The process inspector's Parent Process is a link** to the parent's own
   inspector, and the inspector gains a **Force Quit** button beside Quit.
