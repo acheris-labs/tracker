@@ -789,15 +789,31 @@ final class ProcessListView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         sendSignal(SIGTERM, to: pid)
     }
 
+    /// Quit, but ask first — the inspector's button.
+    func confirmQuit(pid: pid_t) {
+        if confirm("Quit", pid: pid, style: .informational,
+                   info: "The process is asked to exit and can clean up first.") {
+            sendSignal(SIGTERM, to: pid)
+        }
+    }
+
     func forceQuit(pid: pid_t) {
+        if confirm("Force Quit", pid: pid, style: .warning,
+                   info: "Force Quit skips normal cleanup. Unsaved work will be lost.") {
+            sendSignal(SIGKILL, to: pid)
+        }
+    }
+
+    private func confirm(_ verb: String, pid: pid_t, style: NSAlert.Style,
+                         info: String) -> Bool {
         let name = allRows.first(where: { $0.pid == pid })?.name ?? "\(pid)"
         let a = NSAlert()
-        a.messageText = "Force Quit “\(name)” (\(pid))?"
-        a.informativeText = "Force Quit skips normal cleanup. Unsaved work will be lost."
-        a.alertStyle = .warning
-        a.addButton(withTitle: "Force Quit")
+        a.messageText = "\(verb) “\(name)” (\(pid))?"
+        a.informativeText = info
+        a.alertStyle = style
+        a.addButton(withTitle: verb)
         a.addButton(withTitle: "Cancel")
-        if a.runModal() == .alertFirstButtonReturn { sendSignal(SIGKILL, to: pid) }
+        return a.runModal() == .alertFirstButtonReturn
     }
 
     @objc func forceQuitSelected() {
@@ -833,6 +849,9 @@ final class ProcessListView: NSView, NSTableViewDataSource, NSTableViewDelegate,
         let panel = InspectorPanelController(snapshot: snap,
                                              icon: Self.icon(forExecPath: snap.execPath))
         panel.onClose = { [weak self] in self?.inspectors[snap.pid] = nil }
+        panel.onOpenProcess = { [weak self] in self?.openInspector(pid: $0) }
+        panel.onQuit = { [weak self] in self?.confirmQuit(pid: $0) }
+        panel.onForceQuit = { [weak self] in self?.forceQuit(pid: $0) }
         // Cascade additional panels so they don't restore exactly on top of
         // one another (they share a frame-autosave name).
         if !inspectors.isEmpty, let frame = panel.window?.frame {

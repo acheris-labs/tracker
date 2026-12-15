@@ -4,12 +4,20 @@ import Darwin
 /// Activity-Monitor-style per-process inspector: identity block up top
 /// (path, parent, user, start time, % CPU), then a bordered box with
 /// Memory · Statistics · Open Files & Ports · Connections · Environment
-/// tabs, and a Quit button. All data comes
+/// tabs, and Quit / Force Quit buttons. All data comes
 /// from public APIs; live-updated each refresh tick by ProcessListView.
 /// Two-column label/value form: labels right-aligned against a spine,
 /// values left-aligned after it — the layout AM's inspector uses.
 private final class InspectorForm: NSView {
-    private var valueFields: [NSTextField] = []
+    /// A value label that can act as a link: pointing-hand cursor over it.
+    private final class ValueField: NSTextField {
+        var isLink = false { didSet { window?.invalidateCursorRects(for: self) } }
+        override func resetCursorRects() {
+            if isLink { addCursorRect(bounds, cursor: .pointingHand) }
+        }
+    }
+
+    private var valueFields: [ValueField] = []
 
     init(labels: [String]) {
         super.init(frame: .zero)
@@ -19,7 +27,7 @@ private final class InspectorForm: NSView {
             let label = NSTextField(labelWithString: l)
             label.font = .systemFont(ofSize: 11)
             label.textColor = .secondaryLabelColor
-            let value = NSTextField(labelWithString: "—")
+            let value = ValueField(labelWithString: "—")
             value.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
             value.lineBreakMode = .byTruncatingMiddle
             valueFields.append(value)
@@ -46,11 +54,34 @@ private final class InspectorForm: NSView {
         guard i >= 0, i < valueFields.count else { return }
         valueFields[i].stringValue = s
     }
+
+    /// Make row `i`'s value clickable, or plain again.
+    func setLink(_ on: Bool, at i: Int, target: AnyObject, action: Selector) {
+        guard i >= 0, i < valueFields.count else { return }
+        let f = valueFields[i]
+        guard f.isLink != on else { return }
+        f.isLink = on
+        f.textColor = on ? .linkColor : .labelColor
+        if on {
+            f.addGestureRecognizer(NSClickGestureRecognizer(target: target, action: action))
+        } else {
+            f.gestureRecognizers.forEach(f.removeGestureRecognizer)
+        }
+    }
 }
 
 final class InspectorPanelController: NSWindowController, NSWindowDelegate {
     let pid: pid_t
     var onClose: (() -> Void)?
+    /// Open another process's inspector (the parent link).
+    var onOpenProcess: ((pid_t) -> Void)?
+    /// Both ask for confirmation before signalling.
+    var onQuit: ((pid_t) -> Void)?
+    var onForceQuit: ((pid_t) -> Void)?
+
+    private var parentPID: pid_t = 0
+    private let quitButton = NSButton(title: "Quit", target: nil, action: nil)
+    private let forceQuitButton = NSButton(title: "Force Quit", target: nil, action: nil)
 
     private let pathValue = NSTextField(labelWithString: "")
     private let topGrid: InspectorForm
@@ -257,11 +288,17 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
         // floor the box would collapse on that tab.
         box.heightAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
 
-        // Quit button, bottom-left like AM's inspector.
-        let quit = NSButton(title: "Quit", target: self, action: #selector(quitProcess(_:)))
-        quit.bezelStyle = .rounded
-        quit.controlSize = .regular
-        quit.translatesAutoresizingMaskIntoConstraints = false
+        // Quit / Force Quit, bottom-left like AM's inspector.
+        let quit = quitButton
+        let force = forceQuitButton
+        quit.action = #selector(quitProcess(_:))
+        force.action = #selector(forceQuitProcess(_:))
+        for b in [quit, force] {
+            b.target = self
+            b.bezelStyle = .rounded
+            b.controlSize = .regular
+            b.translatesAutoresizingMaskIntoConstraints = false
+        }
 
         root.addSubview(header)
         root.addSubview(pathRow)
@@ -269,6 +306,7 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
         root.addSubview(segment)
         root.addSubview(box)
         root.addSubview(quit)
+        root.addSubview(force)
         NSLayoutConstraint.activate([
             iconView.widthAnchor.constraint(equalToConstant: 26),
             iconView.heightAnchor.constraint(equalToConstant: 26),
@@ -295,6 +333,9 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
             quit.topAnchor.constraint(equalTo: box.bottomAnchor, constant: 10),
             quit.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
             quit.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
+
+            force.leadingAnchor.constraint(equalTo: quit.trailingAnchor, constant: 8),
+            force.centerYAnchor.constraint(equalTo: quit.centerYAnchor),
         ])
         // Fixed for the process's lifetime, so it never needs a live update.
         topGrid.setValue(Self.startedText(pid: snapshot.pid),
@@ -319,7 +360,16 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func quitProcess(_ sender: Any?) {
-        Darwin.kill(pid, SIGTERM)
+        onQuit?(pid)
+    }
+
+    @objc private func forceQuitProcess(_ sender: Any?) {
+        onForceQuit?(pid)
+    }
+
+    @objc private func parentClicked(_ sender: Any?) {
+        guard parentPID > 0 else { return }
+        onOpenProcess?(parentPID)
     }
 
     // MARK: live updates
@@ -330,12 +380,17 @@ final class InspectorPanelController: NSWindowController, NSWindowDelegate {
             if !exited {
                 exited = true
                 window?.subtitle = "PID \(pid) · exited"
+                quitButton.isEnabled = false
+                forceQuitButton.isEnabled = false
             }
             return
         }
         typealias F = ProcessListView
         topGrid.setValue(parentName.map { "\($0) (\(snap.ppid))" } ?? "\(snap.ppid)",
                          at: TopRow.parent.rawValue)
+        parentPID = snap.ppid
+        topGrid.setLink(snap.ppid > 0, at: TopRow.parent.rawValue,
+                        target: self, action: #selector(parentClicked(_:)))
         topGrid.setValue(snap.user, at: TopRow.user.rawValue)
         topGrid.setValue(snap.isTranslated ? "Intel" : "Apple", at: TopRow.kind.rawValue)
         topGrid.setValue(String(format: "%.1f%%", snap.cpuPercent), at: TopRow.cpu.rawValue)
