@@ -694,8 +694,18 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         let connTab = NSTabViewItem(identifier: "connections")
         connTab.view = connectionList
 
+        // Same 4 pt inset as the chart tab; the tab view sizes its item views
+        // by autoresizing, so the Auto Layout view needs a plain container.
         let thermalTab = NSTabViewItem(identifier: "thermal")
-        thermalTab.view = thermalView
+        let thermalContainer = NSView()
+        thermalContainer.addSubview(thermalView)
+        NSLayoutConstraint.activate([
+            thermalView.topAnchor.constraint(equalTo: thermalContainer.topAnchor, constant: 4),
+            thermalView.bottomAnchor.constraint(equalTo: thermalContainer.bottomAnchor, constant: -4),
+            thermalView.leadingAnchor.constraint(equalTo: thermalContainer.leadingAnchor, constant: 4),
+            thermalView.trailingAnchor.constraint(equalTo: thermalContainer.trailingAnchor, constant: -4),
+        ])
+        thermalTab.view = thermalContainer
 
         tabs.tabViewType = .noTabsNoBorder
         tabs.addTabViewItem(chartTab)
@@ -1003,7 +1013,7 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         applySelection(s.selectedSegment)
     }
 
-    /// 0…4 = process categories; 5 = Connections; 6 = Chart.
+    /// 0…4 = process categories; 5 = Thermal; 6 = Connections; 7 = Chart.
     private func applySelection(_ index: Int) {
         let i = max(0, index)
         selector.selectedSegment = i
@@ -1091,7 +1101,7 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         connectionMap?.rebuild(immediate: true)
     }
 
-    private static func axisLabel(_ s: String, alignment: NSTextAlignment) -> NSTextField {
+    static func axisLabel(_ s: String, alignment: NSTextAlignment) -> NSTextField {
         let t = NSTextField(labelWithString: s)
         t.font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
         t.textColor = .tertiaryLabelColor
@@ -1121,7 +1131,7 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
     /// A legend section as a bordered pane matching the process tabs' footer:
     /// centered small-caps caption over a hairline, then the chip rows with
     /// hairline separators between them.
-    private static func legendColumn(title: String, chips: [LegendChip]) -> NSView {
+    static func legendColumn(title: String, chips: [LegendChip]) -> NSView {
         // Wrapper centers the caption regardless of how the stack stretches it.
         let header = sectionHeader(title)
         header.translatesAutoresizingMaskIntoConstraints = false

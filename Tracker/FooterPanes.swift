@@ -119,14 +119,12 @@ final class FooterStatGrid: NSView {
 }
 
 /// Small captioned history graph: "CPU LOAD"-style small-caps title over a
-/// hairline, then the series drawn beneath. Three modes:
+/// hairline, then the series drawn beneath. Two modes:
 ///  - .stack:  layers are stacked areas from the baseline (layer 0 at bottom).
 ///  - .mirror: layer 0 fills upward and layer 1 downward from a center
 ///             baseline, like Activity Monitor's disk IO graph.
-///  - .lines:  each layer is its own unfilled line; NaN breaks the line
-///             (a sensor with no reading that tick).
 final class FooterGraphView: NSView {
-    enum Mode { case stack, mirror, lines }
+    enum Mode { case stack, mirror }
 
     private let captionLabel = NSTextField(labelWithString: "")
     private let mode: Mode
@@ -134,10 +132,7 @@ final class FooterGraphView: NSView {
     /// pressure level changes, the way Activity Monitor's does.
     var colors: [NSColor] { didSet { needsDisplay = true } }
     private var layers: [[Double]] = []   // each value 0…1
-    /// Dashed horizontal reference lines, each a 0…1 level (fan maximums).
-    var guides: [Double] = [] { didSet { needsDisplay = true } }
-    /// Height of the caption strip above the graph area.
-    let graphInsetTop: CGFloat = 17
+    private let graphInsetTop: CGFloat = 17
 
     init(caption: String, colors: [NSColor], mode: Mode) {
         self.mode = mode
@@ -178,26 +173,9 @@ final class FooterGraphView: NSView {
 
         let graph = NSRect(x: 0, y: 0, width: bounds.width,
                            height: max(0, bounds.height - graphInsetTop))
-        guard graph.height > 4 else { return }
-        if !guides.isEmpty {
-            NSColor.tertiaryLabelColor.setStroke()
-            for g in guides {
-                let y = graph.minY + CGFloat(min(1, max(0, g))) * graph.height
-                let p = NSBezierPath()
-                p.move(to: NSPoint(x: graph.minX, y: y))
-                p.line(to: NSPoint(x: graph.maxX, y: y))
-                p.lineWidth = 1
-                p.setLineDash([3, 3], count: 2, phase: 0)
-                p.stroke()
-            }
-        }
-        guard let first = layers.first, first.count > 1 else { return }
+        guard graph.height > 4, let first = layers.first, first.count > 1 else { return }
 
         switch mode {
-        case .lines:
-            for (li, layer) in layers.enumerated() {
-                strokeLine(layer, in: graph, color: colors[min(li, colors.count - 1)])
-            }
         case .stack:
             // Cumulative areas, layer 0 at the bottom.
             var base = [Double](repeating: 0, count: first.count)
@@ -225,27 +203,6 @@ final class FooterGraphView: NSView {
             NSColor.separatorColor.setFill()
             NSRect(x: graph.minX, y: mid - 0.5, width: graph.width, height: 1).fill()
         }
-    }
-
-    /// One 0…1 series as a line, same x mapping as `fillArea`. Non-finite
-    /// values lift the pen, so a missing reading is a gap rather than a dive.
-    private func strokeLine(_ values: [Double], in rect: NSRect, color: NSColor) {
-        let n = values.count
-        guard n > 1 else { return }
-        let step: CGFloat = max(1, rect.width / CGFloat(max(60, n) - 1))
-        let x0 = rect.maxX - CGFloat(n - 1) * step
-        let path = NSBezierPath()
-        var penDown = false
-        for (i, v) in values.enumerated() {
-            guard v.isFinite else { penDown = false; continue }
-            let p = NSPoint(x: x0 + CGFloat(i) * step,
-                            y: rect.minY + CGFloat(min(1, max(0, v))) * rect.height)
-            if penDown { path.line(to: p) } else { path.move(to: p); penDown = true }
-        }
-        path.lineWidth = 1.5
-        path.lineJoinStyle = .round
-        color.setStroke()
-        path.stroke()
     }
 
     /// Fill between two 0…1 series mapped into `rect`; `flipped` grows the

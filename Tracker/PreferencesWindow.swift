@@ -81,6 +81,15 @@ final class PreferencesWindowController: NSWindowController {
         appearancePicker.segmentDistribution = .fillEqually
         grid.addRow(with: [Self.label("Appearance:"), appearancePicker])
 
+        // Thermal tab units. Read on every refresh, so no callback is needed.
+        let units = TemperatureUnit.allCases
+        let unitPicker = NSSegmentedControl(
+            labels: units.map(\.label), trackingMode: .selectOne,
+            target: self, action: #selector(unitChanged(_:)))
+        unitPicker.selectedSegment = units.firstIndex(of: TemperatureUnit.load()) ?? 0
+        unitPicker.segmentDistribution = .fillEqually
+        grid.addRow(with: [Self.label("Temperature:"), unitPicker])
+
         // Drain alert threshold (W) — slider + value label.
         let slider = NSSlider(value: Double(initialThreshold),
                               minValue: 5, maxValue: 100,
@@ -248,6 +257,12 @@ final class PreferencesWindowController: NSWindowController {
         let modes = AppearanceMode.allCases
         guard sender.selectedSegment >= 0, sender.selectedSegment < modes.count else { return }
         onAppearanceChange(modes[sender.selectedSegment])
+    }
+
+    @objc private func unitChanged(_ sender: NSSegmentedControl) {
+        let units = TemperatureUnit.allCases
+        guard sender.selectedSegment >= 0, sender.selectedSegment < units.count else { return }
+        units[sender.selectedSegment].save()
     }
 
     @objc private func thresholdChanged(_ sender: NSSlider) {

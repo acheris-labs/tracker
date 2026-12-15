@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Sampled every tick, like the chart's history, so the Thermal tab
     /// opens already filled. Sized to the chart's duration.
     private let thermalHistory = ThermalHistory(capacity: 300)
+    /// SMC reads cost ~0.25 ms each and a sample is ~90 of them (~25 ms), so
+    /// they run off the main thread. The sampler is only touched here.
+    private let thermalQueue = DispatchQueue(label: "net.acheris.tracker.thermal",
+                                             qos: .utility)
+    private var thermalInFlight = false
     private var processTickCount: Int = 0
     private var processIntervalSeconds: Int = 2
     private var renderer: HistoryRenderer!
@@ -475,7 +480,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         renderer.colors = c
         chart?.processList.chartColors = c
         c.save()
+        chart?.thermalView.applyColors()   // reads the saved palette
         NSApp.applicationIconImage = renderer.render()
+    }
+
+    /// One thermal sample on the background queue; the frame lands in the
+    /// history on the main thread. A slow sample skips a tick, never stacks.
+    private func sampleThermal() {
+        guard !thermalInFlight else { return }
+        thermalInFlight = true
+        let sampler = thermal
+        thermalQueue.async { [weak self] in
+            let frame = sampler.sample()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.thermalInFlight = false
+                self.thermalHistory.append(frame)
+                self.chart?.refreshThermal()
+            }
+        }
     }
 
     private func applyDockDuration(_ seconds: Int) {
@@ -511,8 +534,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastMemory = m
         lastDiskRead = dr
         lastDiskWrite = dw
-        thermalHistory.append(thermal.sample())
-        chart?.refreshThermal()
+        sampleThermal()
         // Network history needs nettop samples even when the process view
         // isn't open; only worth the (async, ~10 ms) cost when the lines are
         // on. kick() drops overlapping requests itself.

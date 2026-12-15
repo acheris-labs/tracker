@@ -814,7 +814,7 @@ final class HistoryRenderer {
     }
 
     /// Catmull-Rom spline through the points, expressed as cubic bezier curves.
-    private static func smoothPath(_ pts: [NSPoint]) -> NSBezierPath {
+    static func smoothPath(_ pts: [NSPoint]) -> NSBezierPath {
         let path = NSBezierPath()
         appendSmooth(pts, to: path, startingWithMove: true)
         return path

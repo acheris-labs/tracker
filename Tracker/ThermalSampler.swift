@@ -44,7 +44,9 @@ final class ThermalSampler {
     private let keys: [ThermalGroup: [String]]
     let fanCount: Int
 
-    var isAvailable: Bool { smc != nil }
+    /// The SMC opened *and* has temperature keys; a future macOS that lets us
+    /// open it but answers nothing gets the "Sensors unavailable" note too.
+    var isAvailable: Bool { smc != nil && !availableGroups.isEmpty }
     /// Groups this Mac has sensors for, in display order.
     var availableGroups: [ThermalGroup] {
         ThermalGroup.allCases.filter { !(keys[$0] ?? []).isEmpty }
@@ -93,7 +95,8 @@ final class ThermalSampler {
 /// The last `capacity` frames, oldest first.
 final class ThermalHistory {
     private(set) var frames: [ThermalFrame] = []
-    private var capacity: Int
+    /// Also the chart's x-span: one column per slot, like Visualizations.
+    private(set) var capacity: Int
 
     init(capacity: Int) { self.capacity = max(1, capacity) }
 
@@ -109,5 +112,35 @@ final class ThermalHistory {
 
     private func trim() {
         if frames.count > capacity { frames.removeFirst(frames.count - capacity) }
+    }
+}
+
+/// °C or °F, picked in Preferences. Sensors and history stay in °C; this is
+/// display only.
+enum TemperatureUnit: String, CaseIterable {
+    case celsius, fahrenheit
+
+    static let key = "TemperatureUnit"
+
+    var label: String { self == .celsius ? "°C" : "°F" }
+
+    static func load() -> TemperatureUnit {
+        UserDefaults.standard.string(forKey: key).flatMap(Self.init(rawValue:)) ?? .celsius
+    }
+
+    func save() { UserDefaults.standard.set(rawValue, forKey: Self.key) }
+
+    func convert(_ celsius: Double) -> Double {
+        self == .celsius ? celsius : celsius * 9 / 5 + 32
+    }
+
+    /// "42 °C" / "108 °F"
+    func format(_ celsius: Double) -> String {
+        String(format: "%.0f %@", convert(celsius), label)
+    }
+
+    /// Axis tick: "110°" / "230°"
+    func axis(_ celsius: Double) -> String {
+        String(format: "%.0f°", convert(celsius))
     }
 }
