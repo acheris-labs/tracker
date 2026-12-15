@@ -17,7 +17,8 @@ auto-update prompt.
   CPU, GPU, SSD, battery and the air inside the case — each the average of
   its SMC sensors, plus one line per fan against its maximum. Fans read
   **Off** at light load; Apple Silicon stops them outright. A Mac without
-  fans or a battery simply leaves those out.
+  fans or a battery simply leaves those out. Preferences › Temperature
+  switches between °C and °F.
 
 - **The process inspector's Parent Process is a link** to the parent's own
   inspector, and the inspector gains a **Force Quit** button beside Quit.
