@@ -25,6 +25,9 @@
 		AA0000000000000000000038 /* FooterPanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000037 /* FooterPanes.swift */; };
 		AA000000000000000000003A /* NetworkSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000039 /* NetworkSampler.swift */; };
 		AA000000000000000000003C /* InspectorPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000003B /* InspectorPanel.swift */; };
+		AA000000000000000000005C /* ThermalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000005B /* ThermalView.swift */; };
+		AA000000000000000000005A /* ThermalSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000059 /* ThermalSampler.swift */; };
+		AA0000000000000000000058 /* SMC.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000057 /* SMC.swift */; };
 		AA000000000000000000003E /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000003D /* Appearance.swift */; };
 		AA000000000000000000004A /* SystemConnectionSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000049 /* SystemConnectionSampler.swift */; };
 		AA000000000000000000004C /* ConnectionGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000004B /* ConnectionGraph.swift */; };
@@ -60,6 +63,9 @@
 		AA0000000000000000000037 /* FooterPanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FooterPanes.swift; sourceTree = "<group>"; };
 		AA0000000000000000000039 /* NetworkSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkSampler.swift; sourceTree = "<group>"; };
 		AA000000000000000000003B /* InspectorPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InspectorPanel.swift; sourceTree = "<group>"; };
+		AA000000000000000000005B /* ThermalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalView.swift; sourceTree = "<group>"; };
+		AA0000000000000000000059 /* ThermalSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalSampler.swift; sourceTree = "<group>"; };
+		AA0000000000000000000057 /* SMC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMC.swift; sourceTree = "<group>"; };
 		AA000000000000000000003D /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		AA0000000000000000000049 /* SystemConnectionSampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemConnectionSampler.swift; sourceTree = "<group>"; };
 		AA000000000000000000004B /* ConnectionGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionGraph.swift; sourceTree = "<group>"; };
@@ -137,6 +143,9 @@
 				AA0000000000000000000037 /* FooterPanes.swift */,
 				AA0000000000000000000039 /* NetworkSampler.swift */,
 				AA000000000000000000003B /* InspectorPanel.swift */,
+				AA000000000000000000005B /* ThermalView.swift */,
+				AA0000000000000000000059 /* ThermalSampler.swift */,
+				AA0000000000000000000057 /* SMC.swift */,
 				AA000000000000000000003D /* Appearance.swift */,
 				AA0000000000000000000049 /* SystemConnectionSampler.swift */,
 				AA000000000000000000004B /* ConnectionGraph.swift */,
@@ -243,6 +252,9 @@
 				AA0000000000000000000038 /* FooterPanes.swift in Sources */,
 				AA000000000000000000003A /* NetworkSampler.swift in Sources */,
 				AA000000000000000000003C /* InspectorPanel.swift in Sources */,
+				AA000000000000000000005C /* ThermalView.swift in Sources */,
+				AA000000000000000000005A /* ThermalSampler.swift in Sources */,
+				AA0000000000000000000058 /* SMC.swift in Sources */,
 				AA000000000000000000003E /* Appearance.swift in Sources */,
 				AA000000000000000000004A /* SystemConnectionSampler.swift in Sources */,
 				AA000000000000000000004C /* ConnectionGraph.swift in Sources */,
