@@ -9,6 +9,20 @@ GitHub release body and as the link target for Sparkle's release notes, so
 write each entry as if it were the changelog the user reads in the
 auto-update prompt.
 
+## [Unreleased]
+
+### Added
+- **A Thermal tab**, between Network and Connections (⌘6): temperatures and
+  fan speeds over the same span as the Visualizations chart. Five lines —
+  CPU, GPU, SSD, battery and the air inside the case — each the average of
+  its SMC sensors, plus one line per fan against its maximum. Fans read
+  **Off** at light load; Apple Silicon stops them outright. A Mac without
+  fans or a battery simply leaves those out.
+
+- **The process inspector's Parent Process is a link** to the parent's own
+  inspector, and the inspector gains a **Force Quit** button beside Quit.
+  Both now ask before sending the signal.
+
 ## [0.4.3] - 2026-09-20
 
 ### Added
