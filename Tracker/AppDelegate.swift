@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pushConnections()
     }
 
-    /// ⌘1…⌘7 — the menu item's tag is the segment index.
+    /// ⌘1…⌘8 — the menu item's tag is the segment index.
     @objc func showTab(_ sender: NSMenuItem) {
         ensureChartWindow()
         chart?.selectTab(index: sender.tag)
@@ -148,7 +148,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wasVisible = chart?.window?.isVisible ?? false
         if chart == nil {
             chart = ChartWindowController(renderer: renderer,
-                                          hasBattery: battery.hasBattery)
+                                          hasBattery: battery.hasBattery,
+                                          thermal: thermal,
+                                          thermalHistory: thermalHistory)
             chart?.processList.intervalSeconds = processIntervalSeconds
             chart?.processList.onIntervalChange = { [weak self] s in
                 self?.applyProcessInterval(s)
@@ -510,6 +512,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastDiskRead = dr
         lastDiskWrite = dw
         thermalHistory.append(thermal.sample())
+        chart?.refreshThermal()
         // Network history needs nettop samples even when the process view
         // isn't open; only worth the (async, ~10 ms) cost when the lines are
         // on. kick() drops overlapping requests itself.

@@ -133,7 +133,8 @@ final class ThermalView: NSView {
         return f.string(from: NSNumber(value: v)) ?? "\(Int(v))"
     }
 
-    /// Bordered pane: axis labels | graph, then a centered row of chips.
+    /// Bordered pane: axis labels | graph | a column of chips, the way the
+    /// Visualizations legend lists its series.
     private static func pane(graph: FooterGraphView, axis: [NSTextField],
                              chips: [LegendChip]) -> FooterPane {
         let content = NSView()
@@ -141,21 +142,22 @@ final class ThermalView: NSView {
         content.addSubview(graph)
         axis.forEach(content.addSubview)
         let legend = NSStackView(views: chips)
-        legend.orientation = .horizontal
-        legend.spacing = 16
+        legend.orientation = .vertical
+        legend.alignment = .leading
+        legend.spacing = 6
         legend.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(legend)
 
         let axisW: CGFloat = 52
         var cs: [NSLayoutConstraint] = [
             graph.topAnchor.constraint(equalTo: content.topAnchor),
+            graph.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             graph.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: axisW + 6),
-            graph.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             graph.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
-            legend.topAnchor.constraint(equalTo: graph.bottomAnchor, constant: 8),
-            legend.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            legend.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor),
-            legend.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            legend.leadingAnchor.constraint(equalTo: graph.trailingAnchor, constant: 20),
+            legend.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            legend.topAnchor.constraint(equalTo: graph.topAnchor, constant: graph.graphInsetTop),
+            legend.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor),
         ]
         // Top / middle / bottom of the plot area, which starts below the
         // graph's caption strip.

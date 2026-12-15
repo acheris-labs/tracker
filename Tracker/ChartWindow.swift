@@ -357,6 +357,8 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
     let chartView: ChartView
     let processList = ProcessListView()
     let connectionList = ConnectionListView(showProcess: true, defaultsKey: "all")
+    let thermalView: ThermalView
+    private let thermalHistory: ThermalHistory
     private var connectionMap: ConnectionMapWindowController?
 
     /// What the segmented control's index means. The process categories keep
@@ -364,11 +366,13 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
     enum Pane: Equatable {
         case chart
         case process(ProcessListView.Tab)
+        case thermal
         case connections
 
         init(index: Int) {
             switch index {
             case ChartIndex.value: self = .chart
+            case ThermalIndex.value: self = .thermal
             case ConnectionsIndex.value: self = .connections
             default: self = ProcessListView.Tab(rawValue: index).map(Pane.process) ?? .chart
             }
@@ -376,26 +380,27 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
 
         var isProcess: Bool { if case .process = self { return true }; return false }
         /// Search filters both lists; Quit/Inspect act on a selected process.
-        var hasSearch: Bool { self != .chart }
+        var hasSearch: Bool { self != .chart && self != .thermal }
         /// Quit / Inspect need a process to act on: a process row, or the
         /// process owning a selected connection.
-        var hasProcessActions: Bool { self != .chart }
+        var hasProcessActions: Bool { self != .chart && self != .thermal }
     }
 
-    /// The two segments that aren't process categories; kept in one place so
+    /// The segments that aren't process categories; kept in one place so
     /// the index arithmetic has a name. Process categories occupy 0…4, in
     /// ProcessListView.Tab's own order.
-    enum ConnectionsIndex { static let value = 5 }
-    enum ChartIndex { static let value = 6 }
+    enum ThermalIndex { static let value = 5 }
+    enum ConnectionsIndex { static let value = 6 }
+    enum ChartIndex { static let value = 7 }
 
     private(set) var pane: Pane = .chart
     private let tabs = RightClickableTabView()
     // The lists lead and the chart trails: the tabs you act on are the ones
     // you reach for, and Chart is where you land by default anyway.
-    /// Segment order, which is also ⌘1…⌘7 order — the app menu builds its
+    /// Segment order, which is also ⌘1…⌘8 order — the app menu builds its
     /// shortcuts from this list so the two can't drift apart.
     static let tabTitles = ["CPU", "Memory", "Energy", "Disk", "Network",
-                            "Connections", "Visualizations"]
+                            "Thermal", "Connections", "Visualizations"]
     private let selector = NSSegmentedControl(
         labels: ChartWindowController.tabTitles,
         trackingMode: .selectOne, target: nil, action: nil)
@@ -434,9 +439,14 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         return f
     }()
 
-    init(renderer: HistoryRenderer, hasBattery: Bool) {
+    init(renderer: HistoryRenderer, hasBattery: Bool,
+         thermal: ThermalSampler, thermalHistory: ThermalHistory) {
         self.renderer = renderer
         self.hasBattery = hasBattery
+        self.thermalHistory = thermalHistory
+        self.thermalView = ThermalView(groups: thermal.availableGroups,
+                                       fanCount: thermal.fanCount,
+                                       available: thermal.isAvailable)
         let v = ChartView()
         v.renderer = renderer
         self.chartView = v
@@ -684,10 +694,14 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         let connTab = NSTabViewItem(identifier: "connections")
         connTab.view = connectionList
 
+        let thermalTab = NSTabViewItem(identifier: "thermal")
+        thermalTab.view = thermalView
+
         tabs.tabViewType = .noTabsNoBorder
         tabs.addTabViewItem(chartTab)
         tabs.addTabViewItem(procTab)
         tabs.addTabViewItem(connTab)
+        tabs.addTabViewItem(thermalTab)
         tabs.translatesAutoresizingMaskIntoConstraints = false
 
         // Lives in the unified toolbar (centered), not in the content.
@@ -981,7 +995,7 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
         }
     }
 
-    /// Select by segment index — what the ⌘1…⌘7 menu items drive, so the
+    /// Select by segment index — what the ⌘1…⌘8 menu items drive, so the
     /// shortcuts and the tab strip can't drift apart.
     func selectTab(index: Int) { applySelection(index) }
 
@@ -1002,6 +1016,9 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
             processList.showCategory(t)
         case .connections:
             tabs.selectTabViewItem(at: 2)
+        case .thermal:
+            tabs.selectTabViewItem(at: 3)
+            thermalView.update(history: thermalHistory)
         }
         // AM-style subtitle under the window title on the process tabs.
         window?.subtitle = pane.isProcess ? processList.scope.label : ""
@@ -1025,6 +1042,12 @@ final class ChartWindowController: NSWindowController, NSWindowDelegate,
     func setConnections(_ rows: [Connection], processNames: [pid_t: ProcessOwner]) {
         connectionList.setConnections(rows, processNames: processNames)
         connectionMap?.setConnections(rows, processNames: processNames)
+    }
+
+    /// Redraw the Thermal tab from the shared history, if it's on screen.
+    func refreshThermal() {
+        guard pane == .thermal, window?.isVisible == true else { return }
+        thermalView.update(history: thermalHistory)
     }
 
     /// Whether anything on screen needs fresh process/connection samples —
