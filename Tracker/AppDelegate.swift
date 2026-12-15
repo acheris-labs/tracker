@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let memory = MemorySampler()
     private let processes = ProcessSampler()
     private let network = NetworkSampler()
+    private let thermal = ThermalSampler()
+    /// Sampled every tick, like the chart's history, so the Thermal tab
+    /// opens already filled. Sized to the chart's duration.
+    private let thermalHistory = ThermalHistory(capacity: 300)
     private var processTickCount: Int = 0
     private var processIntervalSeconds: Int = 2
     private var renderer: HistoryRenderer!
@@ -82,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dockCapacity = dockRaw <= 0 ? 30 : max(15, min(600, dockRaw))
         let chartRaw = d.integer(forKey: "ChartHistorySeconds")
         let chartCapacity = chartRaw <= 0 ? 300 : max(15, min(3600, chartRaw))
+        thermalHistory.resize(capacity: chartCapacity)
         renderer = HistoryRenderer(iconCapacity: dockCapacity,
                                    chartCapacity: chartCapacity,
                                    numP: cpu.numP, numE: cpu.numE,
@@ -484,6 +489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let clamped = max(15, min(3600, seconds))
         UserDefaults.standard.set(clamped, forKey: "ChartHistorySeconds")
         renderer.resizeChart(capacity: clamped)
+        thermalHistory.resize(capacity: clamped)
         chart?.chartView.needsDisplay = true
     }
 
@@ -503,6 +509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastMemory = m
         lastDiskRead = dr
         lastDiskWrite = dw
+        thermalHistory.append(thermal.sample())
         // Network history needs nettop samples even when the process view
         // isn't open; only worth the (async, ~10 ms) cost when the lines are
         // on. kick() drops overlapping requests itself.
