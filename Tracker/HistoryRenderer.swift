@@ -255,10 +255,14 @@ final class HistoryRenderer {
                              smoothed: Bool) -> NSColor {
         let c = base.onSurface(light: lightMode)
         guard smoothed, let h = highlightedSeries, h != series else { return c }
-        // Nearly extinguish non-highlighted series: heavy blend toward a
-        // neutral near the background plus an alpha cut, so even bright hues
-        // recede.
-        let neutral = NSColor(white: lightMode ? 0.80 : 0.25, alpha: 1)
+        return Self.ghost(c, light: lightMode)
+    }
+
+    /// A series that isn't the hovered one: nearly extinguished — heavy blend
+    /// toward a neutral near the background plus an alpha cut, so even bright
+    /// hues recede. Shared with the Thermal chart.
+    static func ghost(_ c: NSColor, light: Bool) -> NSColor {
+        let neutral = NSColor(white: light ? 0.80 : 0.25, alpha: 1)
         let ghost = c.blended(withFraction: 0.88, of: neutral) ?? c
         return ghost.withAlphaComponent(0.55)
     }

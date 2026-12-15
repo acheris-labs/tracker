@@ -256,10 +256,16 @@ final class ChartTooltipView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func show(_ hit: ChartHit) {
-        dot.layer?.backgroundColor = hit.color.cgColor
-        nameLabel.stringValue = hit.series.label
-        valueLabel.stringValue = Self.format(hit)
-        timeLabel.stringValue = Self.timeFormatter.string(from: hit.time)
+        show(name: hit.series.label, value: Self.format(hit), time: hit.time,
+             color: hit.color)
+    }
+
+    /// For charts whose series aren't ChartSeries (the Thermal tab).
+    func show(name: String, value: String, time: Date, color: NSColor) {
+        dot.layer?.backgroundColor = color.cgColor
+        nameLabel.stringValue = name
+        valueLabel.stringValue = value
+        timeLabel.stringValue = Self.timeFormatter.string(from: time)
         guard let stack else { return }
         let content = stack.fittingSize
         setFrameSize(NSSize(width: content.width + 2 * Self.inset,
